@@ -81,6 +81,7 @@ pub fn length(prefix: []const u8) DecodeError!u32 {
 /// wire keeps the bytes it read in `body` and re-emits them, because a decoder
 /// cannot build the slice without allocating and the bytes are already the
 /// correct encoding.
+// ast-grep-ignore: public-struct-field-default -- a client sets `parameters`, leaves `body` empty
 pub const Startup = struct {
     version: Version = .v3_0,
     /// In any order. `user` is required by the server; everything else is a
