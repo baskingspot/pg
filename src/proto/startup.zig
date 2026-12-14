@@ -8,8 +8,8 @@
 //! https://www.postgresql.org/docs/current/protocol-message-formats.html
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const print = @import("print.zig");
 const Version = @import("Version.zig");

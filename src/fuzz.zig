@@ -14,8 +14,8 @@
 //! is the bug this file exists to find.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const backend = @import("proto/backend.zig");
 const frame = @import("proto/frame.zig");

@@ -10,8 +10,8 @@
 //! out of bytes inside a take or inside a string.
 
 const std = @import("std");
-const testing = std.testing;
 const mem = std.mem;
+const testing = std.testing;
 
 const wire = @import("stdx").wire;
 

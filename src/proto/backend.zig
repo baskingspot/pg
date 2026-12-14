@@ -17,19 +17,20 @@
 //! body. That arrives with a caller.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const error_response = @import("error_response.zig");
 const messages = @import("messages.zig");
 const print = @import("print.zig");
 const sqlstate = @import("sqlstate.zig");
 const wire = @import("wire.zig");
-pub const Error = wire.Error;
 const write = @import("write.zig");
 const Encoder = write.Encoder;
 /// The encoder's error, which is the buffer running out.
 const WriteError = write.Error;
+
+pub const Error = wire.Error;
 
 /// One decoded backend message.
 pub const Message = union(messages.Backend) {

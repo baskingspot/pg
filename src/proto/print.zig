@@ -6,8 +6,8 @@
 //! secret prints as a size instead of its contents.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 /// Bytes as a quoted string, with the escapes `std.zig.stringEscape` makes.
 pub fn quoted(bytes: []const u8) Quoted {

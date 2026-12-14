@@ -12,9 +12,9 @@ const std = @import("std");
 const testing = std.testing;
 
 const frontend = @import("frontend.zig");
+const writeInt = @import("mem.zig").writeInt;
 const messages = @import("messages.zig");
 const wire = @import("wire.zig");
-const writeInt = @import("mem.zig").writeInt;
 
 pub const Error = error{NoSpaceLeft};
 

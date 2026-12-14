@@ -10,16 +10,16 @@
 //! from these same writers.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const messages = @import("messages.zig");
-const wire = @import("wire.zig");
 const print = @import("print.zig");
+const wire = @import("wire.zig");
+const DecodeError = wire.Error;
 const write = @import("write.zig");
 const Encoder = write.Encoder;
 const Error = write.Error;
-const DecodeError = wire.Error;
 
 /// The codepoints a parameter or result column can be in.
 pub const Format = enum(u16) {

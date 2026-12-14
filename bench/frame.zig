@@ -8,8 +8,8 @@
 const std = @import("std");
 const mem = std.mem;
 
-const testingx = @import("testingx");
 const pg = @import("pg");
+const testingx = @import("testingx");
 
 /// One message: tag, length 39, one column of 29 bytes.
 const row_len = 40;

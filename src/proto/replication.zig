@@ -14,16 +14,15 @@
 //! https://www.postgresql.org/docs/current/protocol-replication.html
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const print = @import("print.zig");
 const wire = @import("wire.zig");
+const DecodeError = wire.Error;
 const write = @import("write.zig");
-
 const Encoder = write.Encoder;
 const Error = write.Error;
-const DecodeError = wire.Error;
 
 /// The first byte of a copy-both payload.
 pub const Kind = enum(u8) {

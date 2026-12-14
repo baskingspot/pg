@@ -23,12 +23,12 @@
 //! ```
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const readInt = @import("mem.zig").readInt;
-const wire = @import("wire.zig");
 const writeInt = @import("mem.zig").writeInt;
+const wire = @import("wire.zig");
 
 /// A code as a value: the five ASCII bytes packed big-endian into forty bits.
 ///
@@ -440,7 +440,7 @@ test "a code round-trips through its tag" {
 test "a code this table does not name keeps its bytes" {
     // Any five ASCII bytes are a legal code, and a client has to carry one it
     // has no variant for.
-    const unknown = SqlState.fromBytes("ZZ999");
+    const unknown: SqlState = .fromBytes("ZZ999");
     try testing.expectEqualStrings("ZZ999", &unknown.code());
     try testing.expectFmt("ZZ999", "{f}", .{unknown});
 }

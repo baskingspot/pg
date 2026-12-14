@@ -11,8 +11,8 @@
 //! not support.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
 
 const readInt = @import("mem.zig").readInt;
 const writeInt = @import("mem.zig").writeInt;

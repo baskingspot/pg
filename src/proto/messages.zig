@@ -14,8 +14,8 @@
 //! https://www.postgresql.org/docs/current/protocol-message-formats.html
 
 const std = @import("std");
-const testing = std.testing;
 const enums = std.enums;
+const testing = std.testing;
 
 const readInt = @import("mem.zig").readInt;
 
@@ -133,6 +133,7 @@ pub const Auth = enum(u32) {
     /// An authentication code this library does not name.
     _,
 
+    // ziglint-ignore: Z037 -- pub inline fn is public; the rule misses the inline modifier
     pub inline fn fromCode(code: u32) Auth {
         return @fromBackingInt(code);
     }
