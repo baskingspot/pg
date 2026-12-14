@@ -480,6 +480,7 @@ pub const NotificationResponse = struct {
 /// its values come from `values`, and a row built by a server or a proxy
 /// writes `built`. `columns` is the count of a decoded row; a built one counts
 /// `built`.
+// ast-grep-ignore: public-struct-field-default -- a proxy sets `built`, leaves `body` empty
 pub const DataRow = struct {
     body: []const u8 = "",
     columns: u16 = 0,
@@ -551,6 +552,7 @@ pub const DataRow = struct {
 /// Two sources, told apart by `body`: a description that arrived borrows the
 /// frame and its columns come from `columns`, and one built by a server or a
 /// proxy writes `built`.
+// ast-grep-ignore: public-struct-field-default -- a proxy sets `built`, leaves `body` empty
 pub const RowDescription = struct {
     body: []const u8 = "",
     fields: u16 = 0,
@@ -769,6 +771,7 @@ pub const CopyBoth = CopyBody("CopyBoth");
 /// and re-emits them, and a message a server or a proxy makes up writes the
 /// fields below. `fields` iterates the wire form, so it is empty on a message
 /// that was built rather than read.
+// ast-grep-ignore: public-struct-field-default -- a builder sets the fields the error has
 pub const ErrorResponse = struct {
     body: []const u8 = "",
 

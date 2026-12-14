@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const Io = std.Io;
 
 const backend = @import("proto/backend.zig");
 const frame = @import("proto/frame.zig");
@@ -128,7 +129,7 @@ test "fuzz backend dispatch" {
             // A log line is allowed to be longer than this; what matters is
             // that formatting walks the parsed fields inside the body.
             var out: [256]u8 = undefined;
-            var writer: std.Io.Writer = .fixed(&out);
+            var writer: Io.Writer = .fixed(&out);
             message.format(&writer) catch return;
         }
     }.run, .{ .corpus = &.{

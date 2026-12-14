@@ -73,6 +73,7 @@ pub const Query = struct {
 };
 
 /// `P`. Create or replace a prepared statement.
+// ast-grep-ignore: public-struct-field-default -- a client sets `sql`, leaves the rest absent
 pub const Parse = struct {
     statement: []const u8 = "",
     sql: []const u8,
@@ -101,6 +102,7 @@ pub const Parse = struct {
 };
 
 /// `B`. Bind a prepared statement to a portal, with the values.
+// ast-grep-ignore: public-struct-field-default -- a call sets the values, leaves text formats
 pub const Bind = struct {
     portal: []const u8 = "",
     statement: []const u8 = "",
@@ -141,6 +143,7 @@ pub const Bind = struct {
 };
 
 /// `C`. Drop a prepared statement or a portal.
+// ast-grep-ignore: public-struct-field-default -- an empty name is the unnamed statement
 pub const Close = struct {
     target: Target,
     name: []const u8 = "",
@@ -167,6 +170,7 @@ pub const Close = struct {
 };
 
 /// `D`. Ask for a statement's or a portal's description.
+// ast-grep-ignore: public-struct-field-default -- an empty name is the unnamed statement
 pub const Describe = struct {
     target: Target,
     name: []const u8 = "",
@@ -193,6 +197,7 @@ pub const Describe = struct {
 };
 
 /// `E`. Run a portal, optionally for a limited number of rows.
+// ast-grep-ignore: public-struct-field-default -- the unnamed portal with no row limit
 pub const Execute = struct {
     portal: []const u8 = "",
     /// Zero means no limit.
@@ -221,6 +226,7 @@ pub const Execute = struct {
 
 /// `F`. Call a function directly, one round trip and no SQL. Obsolete: the
 /// extended protocol replaced it, and the server still accepts it.
+// ast-grep-ignore: public-struct-field-default -- text formats and no arguments by default
 pub const FunctionCall = struct {
     function: u32,
     formats: []const Format = &.{},
