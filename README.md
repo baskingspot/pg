@@ -51,7 +51,7 @@ exe.root_module.addImport("pg", pg.module("pg"));
 just ci
 ```
 
-`nix develop` provides the toolchain. `just` lists the recipes, and `just ci` runs the tests, the lint, a benchmark smoke run, and the site build. `just fuzz 10M` runs the fuzzer with an iteration budget, and `just bench` measures the decoders.
+Direnv loads the dev shell. `just` lists the recipes, and `just ci` runs the tests, the lint, a benchmark smoke run, and the site build. `just fuzz 10M` runs the fuzzer with an iteration budget, and `just bench` measures the decoders.
 
 ## License
 
