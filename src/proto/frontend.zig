@@ -798,14 +798,14 @@ test "the four messages under one tag" {
         bytes,
     );
 
-    const body = try PasswordBody.decode(bytes[5..]);
+    const body: PasswordBody = try .decode(bytes[5..]);
     const decoded = try body.saslInitial();
     try testing.expectEqualStrings("SCRAM-SHA-256", decoded.mechanism);
     try testing.expectEqualStrings("n,,n=,r=abc", decoded.response.?);
 
     // A SASL response is raw bytes with no terminator, so reading it as a
     // string would run off the end.
-    const raw = try PasswordBody.decode("r=abc,s=xyz");
+    const raw: PasswordBody = try .decode("r=abc,s=xyz");
     try testing.expectError(error.UnexpectedEof, raw.saslInitial());
 }
 
@@ -878,7 +878,7 @@ test "the fixed messages are what their encoders produce" {
 
 test "a target this library does not name is carried, not refused" {
     // The byte comes off the wire, so a proxy sees whatever a client sent.
-    const close = try Close.decode("X" ++ "s\x00");
+    const close: Close = try .decode("X" ++ "s\x00");
     try testing.expectEqual(@as(u8, 'X'), @backingInt(close.target));
     try testing.expectFmt("Close{ .target = 88, .name = \"s\" }", "{f}", .{close});
 }
@@ -956,7 +956,7 @@ test "every frontend message decodes back to its bytes" {
         const message: Message = @unionInit(Message, name, sample(T));
         const bytes = try message.encode(&to);
 
-        const decoded = try Decoded.decode(bytes[0], bytes[5..]);
+        const decoded: Decoded = try .decode(bytes[0], bytes[5..]);
 
         var read: [256]u8 = undefined;
         var again: Encoder = .init;
@@ -980,7 +980,7 @@ test "a decoded bind yields its parameters" {
     };
     const bytes = try message.encode(&e);
 
-    const decoded = try Decoded.decode('B', bytes[5..]);
+    const decoded: Decoded = try .decode('B', bytes[5..]);
     try testing.expectEqualStrings("p", decoded.bind.portal);
     try testing.expectEqualStrings("s", decoded.bind.statement);
 

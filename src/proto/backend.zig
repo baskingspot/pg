@@ -995,10 +995,10 @@ test "an error prints its code and message" {
 test "a message with a byte this library does not name still prints" {
     // The fuzzer's first find: `{t}` panics on an unknown tag, and a decoder
     // hands one over from any byte.
-    const unknown = try Message.decode('Z', "\x7a");
+    const unknown: Message = try .decode('Z', "\x7a");
     try testing.expectFmt("ReadyForQuery{ .status = 122 }", "{f}", .{unknown});
 
-    const known = try Message.decode('Z', "I");
+    const known: Message = try .decode('Z', "I");
     try testing.expectFmt("ReadyForQuery{ .status = .idle }", "{f}", .{known});
 }
 
@@ -1129,7 +1129,7 @@ test "every backend message encodes back to its bytes" {
     var buffer: [256]u8 = undefined;
 
     for (samples) |sample| {
-        const message = try Message.decode(sample.tag, sample.body);
+        const message: Message = try .decode(sample.tag, sample.body);
 
         var e: Encoder = .init;
         e.reset(&buffer);
@@ -1169,7 +1169,7 @@ test "an error built from fields encodes like one that arrived" {
     );
 
     // And it reads back as a field list, since the wire form is the only form.
-    const decoded = try Message.decode('E', bytes[5..]);
+    const decoded: Message = try .decode('E', bytes[5..]);
     var fields = decoded.error_response.fields();
     const first = (try fields.next()).?;
     try testing.expectEqual(messages.ErrorField.severity, first.kind());
@@ -1192,7 +1192,7 @@ test "a row built from values encodes like one that arrived" {
         bytes,
     );
 
-    const decoded = try Message.decode('D', bytes[5..]);
+    const decoded: Message = try .decode('D', bytes[5..]);
     try testing.expectEqual(@as(u16, 2), decoded.data_row.count());
     var values = decoded.data_row.values();
     try testing.expectEqualStrings("one", (try values.next()).?.bytes.?);
@@ -1230,7 +1230,7 @@ test "a description built from fields encodes like one that arrived" {
         bytes,
     );
 
-    const decoded = try Message.decode('T', bytes[5..]);
+    const decoded: Message = try .decode('T', bytes[5..]);
     var columns = decoded.row_description.columns();
     const field = (try columns.next()).?;
     try testing.expectEqualStrings("id", field.name);

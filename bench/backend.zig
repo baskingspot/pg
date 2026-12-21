@@ -37,7 +37,7 @@ pub fn benchmarkDecode(b: *testingx.B) !void {
     while (try b.loop()) {
         for (0..count) |i| {
             const body = bytes[i * body_len ..][0..body_len];
-            const message = try pg.backend.Message.decode('D', body);
+            const message: pg.backend.Message = try .decode('D', body);
             sink +%= message.data_row.columns;
         }
     }

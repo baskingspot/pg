@@ -291,7 +291,7 @@ test "a startup message carries the version and the parameters" {
 
 test "a startup body decodes to its version" {
     const body = "\x00\x03\x00\x00" ++ "user\x00matt\x00" ++ "\x00";
-    const message = try Message.decode(body);
+    const message: Message = try .decode(body);
 
     try testing.expectEqual(Version.v3_0, message.startup.version);
 
@@ -317,7 +317,7 @@ test "a cancel request carries the key to cancel with" {
         bytes,
     );
 
-    const decoded = try Message.decode(bytes[4..]);
+    const decoded: Message = try .decode(bytes[4..]);
     try testing.expectEqual(@as(u32, 8864), decoded.cancel_request.process);
     try testing.expectEqualSlices(u8, "\xd9\x0c\xae\xdb", decoded.cancel_request.key);
 }

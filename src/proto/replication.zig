@@ -244,7 +244,7 @@ test "a keepalive is two positions, a clock, and a request" {
     try testing.expectEqual(@as(u8, 'k'), payload[0]);
     try testing.expectEqual(@as(u8, 1), payload[17]);
 
-    const decoded = try Message.decode(payload);
+    const decoded: Message = try .decode(payload);
     try testing.expectEqual(@as(i64, 1), decoded.keepalive.end);
     try testing.expectEqual(@as(i64, 2), decoded.keepalive.clock);
     try testing.expect(decoded.keepalive.reply);
@@ -278,7 +278,7 @@ test "every replication message decodes back to its bytes" {
         to.reset(&first);
         const payload = try sample.encode(&to);
 
-        const decoded = try Message.decode(payload);
+        const decoded: Message = try .decode(payload);
 
         var again: Encoder = .init;
         again.reset(&second);
