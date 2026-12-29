@@ -36,6 +36,8 @@ const pg = b.dependency("pg", .{ .target = target, .optimize = optimize });
 exe.root_module.addImport("pg", pg.module("pg"));
 ```
 
+`pg` builds with Zig 0.17.
+
 ## Import it
 
 ```zig
@@ -46,8 +48,8 @@ The module name does not collide with anything in `std`.
 
 ## Read the examples
 
-`pg` builds with Zig 0.17. `just ci` runs the tests, the lint, a benchmark smoke
-run, and this site's build, so a guide that stops compiling fails CI.
+`just ci` runs the tests, the lint, a benchmark smoke run, and this site's
+build, so a guide that stops compiling fails CI.
 
 # Reading a stream
 
