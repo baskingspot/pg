@@ -5,6 +5,12 @@ All notable changes to pg are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
+### Changed
+
+- `pg` pins `stdx` v0.12.0. Applications that use that release share one copy of `stdx` with `pg`.
+
 ### Fixed
 
 - `{f}` on a `DataRow` or `RowDescription` built from values printed a count of
