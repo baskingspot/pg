@@ -203,11 +203,11 @@ pub const Message = union(Kind) {
 
         const body = payload[1..];
         return switch (Kind.fromByte(payload[0])) {
-            .xlog_data => .{ .xlog_data = try XLogData.decode(body) },
-            .keepalive => .{ .keepalive = try Keepalive.decode(body) },
-            .standby_status => .{ .standby_status = try StandbyStatus.decode(body) },
+            .xlog_data => .{ .xlog_data = try .decode(body) },
+            .keepalive => .{ .keepalive = try .decode(body) },
+            .standby_status => .{ .standby_status = try .decode(body) },
             .hot_standby_feedback => .{
-                .hot_standby_feedback = try HotStandbyFeedback.decode(body),
+                .hot_standby_feedback = try .decode(body),
             },
             else => error.UnknownTag,
         };

@@ -30,9 +30,6 @@
               config.devShells.docs
               config.devShells."zig-0-17"
             ];
-
-            # Project-specific tools.
-            packages = with pkgs; [ ];
           };
         };
     };
