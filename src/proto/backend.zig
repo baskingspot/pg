@@ -21,6 +21,7 @@ const Io = std.Io;
 const testing = std.testing;
 
 const error_response = @import("error_response.zig");
+const fixtures = @import("fixtures.zig").backend;
 const messages = @import("messages.zig");
 const print = @import("print.zig");
 const sqlstate = @import("sqlstate.zig");
@@ -905,9 +906,7 @@ pub const FunctionCallResponse = struct {
 };
 
 test "a row keeps its values and says which are null" {
-    // Two columns: "one", then a NULL.
-    const body = "\x00\x02" ++ "\x00\x00\x00\x03one" ++ "\xff\xff\xff\xff";
-    const row: DataRow = try .decode(body);
+    const row: DataRow = try .decode(fixtures.hex("data_row.one_null"));
     try testing.expectEqual(@as(u16, 2), row.columns);
 
     var values = row.values();
@@ -917,7 +916,7 @@ test "a row keeps its values and says which are null" {
 }
 
 test "a length below -1 is refused, not cast" {
-    // -2 would become a huge slice length on the cast.
+    // No server sends -2; keep the malformed body as a literal.
     const body = "\x00\x01" ++ "\xff\xff\xff\xfe";
     const row: DataRow = try .decode(body);
     var values = row.values();
@@ -925,15 +924,7 @@ test "a length below -1 is refused, not cast" {
 }
 
 test "a row description names its columns" {
-    const body = "\x00\x01" ++
-        "id\x00" ++
-        "\x00\x00\x00\x00" ++ // table
-        "\x00\x00" ++ // column
-        "\x00\x00\x00\x17" ++ // int4
-        "\x00\x04" ++ // size
-        "\xff\xff\xff\xff" ++ // modifier
-        "\x00\x00"; // text
-    const description: RowDescription = try .decode(body);
+    const description: RowDescription = try .decode(fixtures.hex("row_description.id"));
     try testing.expectEqual(@as(u16, 1), description.fields);
 
     var columns = description.columns();
@@ -946,23 +937,25 @@ test "a row description names its columns" {
 }
 
 test "authentication says which login method is next" {
-    try testing.expectEqual(Authentication.ok, try Authentication.decode("\x00\x00\x00\x00"));
-    try testing.expectEqual(
-        Authentication.cleartext_password,
-        try Authentication.decode("\x00\x00\x00\x03"),
-    );
-    try testing.expectEqual(
-        @as([4]u8, .{ 1, 2, 3, 4 }),
-        (try Authentication.decode("\x00\x00\x00\x05\x01\x02\x03\x04")).md5_password,
-    );
+    try testing.expectEqual(Authentication.ok, try Authentication.decode(
+        fixtures.hex("authentication.ok"),
+    ));
+    try testing.expectEqual(Authentication.cleartext_password, try Authentication.decode(
+        fixtures.hex("authentication.cleartext"),
+    ));
+
+    const md5_body = fixtures.hex("authentication.md5");
+    const md5: Authentication = try .decode(md5_body);
+    const salt = md5.md5_password;
+    try testing.expectEqualSlices(u8, md5_body[4..8], &salt);
 
     // The mechanisms are a list of null-terminated names.
-    const sasl: Authentication = try .decode("\x00\x00\x00\x0aSCRAM-SHA-256\x00\x00");
+    const sasl: Authentication = try .decode(fixtures.hex("authentication.sasl"));
     var mechanisms = sasl.sasl.iterator();
     try testing.expectEqualStrings("SCRAM-SHA-256", (try mechanisms.next()).?);
     try testing.expectEqual(@as(?[]const u8, null), try mechanisms.next());
 
-    // A code this library does not name stays a number rather than panicking.
+    // Unknown authentication codes have no capture; keep the constructed body.
     const unknown: Authentication = try .decode("\x00\x00\x00\x63");
     try testing.expectEqual(@as(u32, 99), unknown.unknown);
 }
@@ -971,22 +964,24 @@ test "a message dispatches on its tag" {
     const decode = Message.decode;
     try testing.expectEqual(
         messages.Transaction.idle,
-        (try decode('Z', "I")).ready_for_query.status,
+        (try decode('Z', fixtures.hex("ready_for_query.idle"))).ready_for_query.status,
     );
-    const tag = "SELECT 1\x00";
+    const tag = fixtures.hex("command_complete.select_one");
     try testing.expectEqualStrings("SELECT 1", (try decode('C', tag)).command_complete.tag);
     try testing.expectEqualStrings(
         "server_version",
-        (try decode('S', "server_version\x0018.0\x00")).parameter_status.name,
+        (try decode('S', fixtures.hex("parameter_status.server_version"))).parameter_status.name,
     );
     try testing.expectError(error.UnknownTag, decode('Q', ""));
 }
 
 test "an error prints its code and message" {
-    const body = "S" ++ "ERROR\x00" ++ "C" ++ "42P01\x00" ++ "M" ++ "no such table\x00" ++ "\x00";
-    const message: Message = try .decode('E', body);
+    const message: Message = try .decode(
+        'E',
+        fixtures.hex("error_response.division_by_zero"),
+    );
     try testing.expectFmt(
-        "ErrorResponse{ .code = \"42P01\", .message = \"no such table\" }",
+        "ErrorResponse{ .code = \"22012\", .message = \"division by zero\" }",
         "{f}",
         .{message},
     );
@@ -994,18 +989,29 @@ test "an error prints its code and message" {
 
 test "a message with a byte this library does not name still prints" {
     // The fuzzer's first find: `{t}` panics on an unknown tag, and a decoder
-    // hands one over from any byte.
+    // hands one over from any byte. No server sends 122; keep it a literal.
     const unknown: Message = try .decode('Z', "\x7a");
     try testing.expectFmt("ReadyForQuery{ .status = 122 }", "{f}", .{unknown});
 
-    const known: Message = try .decode('Z', "I");
+    const known: Message = try .decode('Z', fixtures.hex("ready_for_query.idle"));
     try testing.expectFmt("ReadyForQuery{ .status = .idle }", "{f}", .{known});
 }
 
 test "the messages with no body print their names" {
-    try testing.expectFmt("ParseComplete", "{f}", .{try Message.decode('1', "")});
-    try testing.expectFmt("NoData", "{f}", .{try Message.decode('n', "")});
-    try testing.expectFmt("CopyDone", "{f}", .{try Message.decode('c', "")});
+    try testing.expectFmt("ParseComplete", "{f}", .{try Message.decode(
+        '1',
+        fixtures.hex("parse_complete"),
+    )});
+    try testing.expectFmt("NoData", "{f}", .{try Message.decode(
+        'n',
+        fixtures.hex("no_data"),
+    )});
+    try testing.expectFmt("CopyDone", "{f}", .{try Message.decode(
+        'c',
+        fixtures.hex("copy_done"),
+    )});
+    // A body where the protocol allows none is refused; keep the malformed
+    // trailing byte as a literal.
     try testing.expectError(error.UnexpectedEof, Message.decode('1', "\x00"));
 }
 
@@ -1016,11 +1022,7 @@ test "a row built from values prints its count" {
     try testing.expectFmt("DataRow{ .columns = 3 }", "{f}", .{built});
 
     // A row that arrived counts what its body says.
-    const body = "\x00\x03" ++
-        "\x00\x00\x00\x03" ++ "one" ++
-        "\xff\xff\xff\xff" ++
-        "\x00\x00\x00\x01" ++ "z";
-    const decoded: Message = try .decode('D', body);
+    const decoded: Message = try .decode('D', fixtures.hex("data_row.one_null_z"));
     try testing.expectFmt("DataRow{ .columns = 3 }", "{f}", .{decoded});
 }
 
@@ -1048,33 +1050,33 @@ test "a description built from fields prints its count" {
     try testing.expectFmt("RowDescription{ .fields = 2 }", "{f}", .{built});
 
     // A description that arrived counts what its body says.
-    const body = "\x00\x01" ++
-        "id\x00" ++
-        "\x00\x00\x00\x00" ++ // table
-        "\x00\x00" ++ // column
-        "\x00\x00\x00\x17" ++ // type
-        "\x00\x04" ++ // size
-        "\xff\xff\xff\xff" ++ // modifier
-        "\x00\x00"; // format
-    const decoded: Message = try .decode('T', body);
+    const decoded: Message = try .decode('T', fixtures.hex("row_description.id"));
     try testing.expectFmt("RowDescription{ .fields = 1 }", "{f}", .{decoded});
 }
 
 test "copy responses carry the formats of their columns" {
-    const body = "\x00" ++ "\x00\x02" ++ "\x00\x00" ++ "\x00\x01";
-    const out: Message = try .decode('H', body);
-    try testing.expectEqual(@as(u8, 0), out.copy_out_response.overall);
-    try testing.expectEqual(@as(u16, 2), out.copy_out_response.columns);
+    const text: Message = try .decode('H', fixtures.hex("copy_out_response.text"));
+    try testing.expectEqual(@as(u8, 0), text.copy_out_response.overall);
+    try testing.expectEqual(@as(u16, 2), text.copy_out_response.columns);
+    var text_formats = text.copy_out_response.formats();
+    try testing.expectEqual(@as(?u16, 0), try text_formats.next());
+    try testing.expectEqual(@as(?u16, 0), try text_formats.next());
+    try testing.expectEqual(@as(?u16, null), try text_formats.next());
 
-    var formats = out.copy_out_response.formats();
-    try testing.expectEqual(@as(?u16, 0), try formats.next());
-    try testing.expectEqual(@as(?u16, 1), try formats.next());
-    try testing.expectEqual(@as(?u16, null), try formats.next());
+    const binary: Message = try .decode('H', fixtures.hex("copy_out_response.binary"));
+    try testing.expectEqual(@as(u8, 1), binary.copy_out_response.overall);
+    try testing.expectEqual(@as(u16, 2), binary.copy_out_response.columns);
+    var binary_formats = binary.copy_out_response.formats();
+    try testing.expectEqual(@as(?u16, 1), try binary_formats.next());
+    try testing.expectEqual(@as(?u16, 1), try binary_formats.next());
+    try testing.expectEqual(@as(?u16, null), try binary_formats.next());
 }
 
 test "a parameter description is a list of type OIDs" {
-    const body = "\x00\x02" ++ "\x00\x00\x00\x17" ++ "\x00\x00\x00\x19";
-    const description: Message = try .decode('t', body);
+    const description: Message = try .decode(
+        't',
+        fixtures.hex("parameter_description.two_params"),
+    );
     var types = description.parameter_description.types();
     try testing.expectEqual(@as(?u32, 23), try types.next());
     try testing.expectEqual(@as(?u32, 25), try types.next());
@@ -1082,14 +1084,18 @@ test "a parameter description is a list of type OIDs" {
 }
 
 test "the cancel key is as long as the frame says" {
-    const body = "\x00\x00\x22\xa0" ++ "\xd9\x0c\xae\xdb";
-    const key: BackendKeyData = try .decode(body);
-    try testing.expectEqual(@as(u32, 8864), key.process);
-    try testing.expectEqualSlices(u8, "\xd9\x0c\xae\xdb", key.key);
+    const short_body = fixtures.hex("backend_key_data.v3_0");
+    const key: BackendKeyData = try .decode(short_body);
+    try testing.expect(key.process != 0);
+    try testing.expectEqualSlices(u8, short_body[4..], key.key);
 
-    // Protocol 3.2 allows up to 256 bytes, so nothing here assumes four.
-    const long = "\x00\x00\x22\xa0" ++ "0123456789abcdef";
-    try testing.expectEqual(@as(usize, 16), (try BackendKeyData.decode(long)).key.len);
+    // Protocol 3.2 allows up to 256 bytes; PostgreSQL 18 sends 32. Nothing
+    // here assumes four.
+    const long_body = fixtures.hex("backend_key_data.v3_2");
+    const long: BackendKeyData = try .decode(long_body);
+    try testing.expect(long.process != 0);
+    try testing.expectEqual(@as(usize, 32), long.key.len);
+    try testing.expectEqualSlices(u8, long_body[4..], long.key);
 }
 
 test "every backend message encodes back to its bytes" {
@@ -1097,33 +1103,30 @@ test "every backend message encodes back to its bytes" {
     // again must return the same message, which is what makes the two
     // directions two directions of one codec.
     const samples = [_]struct { tag: u8, body: []const u8 }{
-        .{ .tag = 'R', .body = "\x00\x00\x00\x03" },
-        .{ .tag = 'K', .body = "\x00\x00\x22\xa0\xd9\x0c\xae\xdb" },
-        .{ .tag = '2', .body = "" },
-        .{ .tag = '3', .body = "" },
-        .{ .tag = 'C', .body = "SELECT 1\x00" },
-        .{ .tag = 'W', .body = "\x00\x00\x01\x00\x00" },
-        .{ .tag = 'd', .body = "abc" },
-        .{ .tag = 'c', .body = "" },
-        .{ .tag = 'G', .body = "\x00\x00\x00" },
-        .{ .tag = 'H', .body = "\x01\x00\x01\x00\x01" },
-        .{ .tag = 'D', .body = "\x00\x02\x00\x00\x00\x03one\xff\xff\xff\xff" },
-        .{ .tag = 'I', .body = "" },
-        .{ .tag = 'E', .body = "SERROR\x00C42P01\x00Mno such table\x00\x00" },
-        .{ .tag = 'V', .body = "\x00\x00\x00\x03abc" },
-        .{ .tag = 'v', .body = "\x00\x00\x00\x00\x00\x00\x00\x01opt\x00" },
-        .{ .tag = 'n', .body = "" },
-        .{ .tag = 'N', .body = "SNOTICE\x00\x00" },
-        .{ .tag = 'A', .body = "\x00\x00\x00\x01chan\x00payload\x00" },
-        .{ .tag = 't', .body = "\x00\x02\x00\x00\x00\x17" },
-        .{ .tag = 'S', .body = "server_version\x0018.0\x00" },
-        .{ .tag = '1', .body = "" },
-        .{ .tag = 's', .body = "" },
-        .{ .tag = 'Z', .body = "I" },
-        .{ .tag = 'T', .body = "\x00\x01id\x00" ++
-            "\x00\x00\x00\x00\x00\x00" ++
-            "\x00\x00\x00\x17\x00\x04" ++
-            "\xff\xff\xff\xff\x00\x00" },
+        .{ .tag = 'R', .body = fixtures.hex("authentication.ok") },
+        .{ .tag = 'K', .body = fixtures.hex("backend_key_data.v3_0") },
+        .{ .tag = '2', .body = fixtures.hex("bind_complete") },
+        .{ .tag = '3', .body = fixtures.hex("close_complete") },
+        .{ .tag = 'C', .body = fixtures.hex("command_complete.select_one") },
+        .{ .tag = 'W', .body = fixtures.hex("copy_both_response") },
+        .{ .tag = 'd', .body = fixtures.hex("copy_data.text") },
+        .{ .tag = 'c', .body = fixtures.hex("copy_done") },
+        .{ .tag = 'G', .body = fixtures.hex("copy_in_response") },
+        .{ .tag = 'H', .body = fixtures.hex("copy_out_response.text") },
+        .{ .tag = 'D', .body = fixtures.hex("data_row.one_null") },
+        .{ .tag = 'I', .body = fixtures.hex("empty_query_response") },
+        .{ .tag = 'E', .body = fixtures.hex("error_response.division_by_zero") },
+        .{ .tag = 'V', .body = fixtures.hex("function_call_response") },
+        .{ .tag = 'v', .body = fixtures.hex("negotiate_protocol_version") },
+        .{ .tag = 'n', .body = fixtures.hex("no_data") },
+        .{ .tag = 'N', .body = fixtures.hex("notice_response") },
+        .{ .tag = 'A', .body = fixtures.hex("notification_response") },
+        .{ .tag = 't', .body = fixtures.hex("parameter_description.two_params") },
+        .{ .tag = 'S', .body = fixtures.hex("parameter_status.server_version") },
+        .{ .tag = '1', .body = fixtures.hex("parse_complete") },
+        .{ .tag = 's', .body = fixtures.hex("portal_suspended") },
+        .{ .tag = 'Z', .body = fixtures.hex("ready_for_query.idle") },
+        .{ .tag = 'T', .body = fixtures.hex("row_description.id") },
     };
 
     var buffer: [256]u8 = undefined;
@@ -1159,7 +1162,8 @@ test "an error built from fields encodes like one that arrived" {
     };
     const bytes = try built.encode(&e);
 
-    // S, V, C, M, then the terminator.
+    // S, V, C, M, then the terminator. No server sends this subset, so the
+    // expected frame stays a literal.
     try testing.expectEqualSlices(
         u8,
         "E\x00\x00\x00\x2f" ++
@@ -1178,6 +1182,7 @@ test "an error built from fields encodes like one that arrived" {
 
 test "a row built from values encodes like one that arrived" {
     var buffer: [64]u8 = undefined;
+    const body = fixtures.hex("data_row.one_null");
 
     const built: Message = .{
         .data_row = .{ .built = &.{ "one", null } },
@@ -1186,13 +1191,13 @@ test "a row built from values encodes like one that arrived" {
     e.reset(&buffer);
     const bytes = try built.encode(&e);
 
-    try testing.expectEqualSlices(
-        u8,
-        "D\x00\x00\x00\x11" ++ "\x00\x02" ++ "\x00\x00\x00\x03one" ++ "\xff\xff\xff\xff",
-        bytes,
-    );
+    try testing.expectEqual(@as(u8, 'D'), bytes[0]);
+    var frame: wire.Reader = .init(bytes);
+    _ = try frame.read(u8);
+    try testing.expectEqual(@as(u32, @intCast(body.len + 4)), try frame.read(u32));
+    try testing.expectEqualSlices(u8, body, bytes[5..]);
 
-    const decoded: Message = try .decode('D', bytes[5..]);
+    const decoded: Message = try .decode('D', body);
     try testing.expectEqual(@as(u16, 2), decoded.data_row.count());
     var values = decoded.data_row.values();
     try testing.expectEqualStrings("one", (try values.next()).?.bytes.?);
@@ -1201,6 +1206,7 @@ test "a row built from values encodes like one that arrived" {
 
 test "a description built from fields encodes like one that arrived" {
     var buffer: [128]u8 = undefined;
+    const body = fixtures.hex("row_description.id");
 
     const built: Message = .{
         .row_description = .{ .built = &.{.{
@@ -1217,20 +1223,13 @@ test "a description built from fields encodes like one that arrived" {
     e.reset(&buffer);
     const bytes = try built.encode(&e);
 
-    try testing.expectEqualSlices(
-        u8,
-        "T\x00\x00\x00\x1b" ++
-            "\x00\x01" ++ "id\x00" ++
-            "\x00\x00\x00\x00" ++ // table
-            "\x00\x00" ++ // column
-            "\x00\x00\x00\x17" ++ // type
-            "\x00\x04" ++ // size
-            "\xff\xff\xff\xff" ++ // modifier
-            "\x00\x00", // format
-        bytes,
-    );
+    try testing.expectEqual(@as(u8, 'T'), bytes[0]);
+    var frame: wire.Reader = .init(bytes);
+    _ = try frame.read(u8);
+    try testing.expectEqual(@as(u32, @intCast(body.len + 4)), try frame.read(u32));
+    try testing.expectEqualSlices(u8, body, bytes[5..]);
 
-    const decoded: Message = try .decode('T', bytes[5..]);
+    const decoded: Message = try .decode('T', body);
     var columns = decoded.row_description.columns();
     const field = (try columns.next()).?;
     try testing.expectEqualStrings("id", field.name);

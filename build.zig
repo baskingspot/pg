@@ -27,6 +27,11 @@ pub fn build(b: *std.Build) void {
     else
         null;
 
+    // Tests read fixtures with testingx. The import is added only in this root
+    // build, after the consumer early return, so a consumer's module graph
+    // never includes the test dependency.
+    if (testingx_dep) |dep| mod.addImport("testingx", dep.module("testingx"));
+
     const mod_tests = b.addTest(.{ .root_module = mod, .test_runner = test_runner });
     const run_mod_tests = b.addRunArtifact(mod_tests);
     run_mod_tests.addPassthruArgs();

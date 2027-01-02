@@ -1,0 +1,149 @@
+Backend message bodies captured from a local PostgreSQL 18.6 server.
+
+No external database was used. Every section is one message body in hex,
+without its tag byte or length field; whitespace is ignored. Empty sections are
+the captured empty bodies of messages that carry none.
+
+Captured by tools/capture-backend-fixtures.py against a temporary local cluster
+(--no-locale, UTF-8, Unix socket only). Regenerate with:
+
+    python3 tools/capture-backend-fixtures.py --bindir /path/to/postgresql-18.6/bin \
+        > src/proto/fixtures/backend.txtar
+
+The values in BackendKeyData, AuthenticationMD5Password, and
+NotificationResponse include the server's process id and random bytes, so a
+fresh capture can differ in those sections.
+
+Sections and the SQL or startup exchange that produced them:
+  authentication.ok                 trust startup
+  authentication.cleartext          password authentication
+  authentication.md5                md5 authentication
+  authentication.sasl               scram-sha-256 authentication
+  backend_key_data.v3_0             protocol 3.0 startup (4-byte key)
+  backend_key_data.v3_2             protocol 3.2 startup (32-byte key)
+  negotiate_protocol_version        3.2 startup with an unknown _pq_.foo option
+  parameter_status.server_version   startup ParameterStatus
+  ready_for_query.idle              startup ReadyForQuery
+  parse_complete                    Parse
+  bind_complete                     Bind
+  close_complete                    Close
+  no_data                           Describe a statement with no result columns
+  empty_query_response              simple query ;
+  portal_suspended                  Execute with a one-row limit
+  copy_done                         COPY TO STDOUT
+  command_complete.select_one       SELECT 1;
+  data_row.one_null                 SELECT 'one'::text, NULL::text;
+  data_row.one_null_z               SELECT 'one'::text, NULL::text, 'z'::text;
+  row_description.id                SELECT 1::int4 AS id;
+  parameter_description.two_params  Parse and Describe SELECT $1::int4, $2::text
+  copy_out_response.text            COPY (SELECT 1, 2) TO STDOUT;
+  copy_out_response.binary          COPY (SELECT 1, 2) TO STDOUT WITH (FORMAT binary);
+  copy_in_response                  COPY copy_t FROM STDIN;
+  copy_both_response                START_REPLICATION in physical replication mode
+  copy_data.text                    COPY (SELECT 1, 2) TO STDOUT;
+  function_call_response            FunctionCall current_database()
+  notification_response             LISTEN chan; NOTIFY chan, 'payload';
+  notice_response                   DO $$ BEGIN RAISE NOTICE 'hello'; END $$;
+  error_response.division_by_zero   SELECT 1 / 0;
+  error_response.missing_table      SELECT * FROM no_such_table;
+  error_response.syntax_error       SELECT FROM;
+  error_response.unique_violation   duplicate primary key INSERT
+
+-- authentication.ok --
+00000000
+-- authentication.cleartext --
+00000003
+-- authentication.md5 --
+0000000555e78426
+-- authentication.sasl --
+0000000a534352414d2d5348412d3235
+360000
+-- backend_key_data.v3_0 --
+000f063ced83f411
+-- backend_key_data.v3_2 --
+000f063d26d974047fd0429a14242718
+01cbf9555c41ae2d9c3bc219e94e162b
+c1b32a06
+-- negotiate_protocol_version --
+00030002000000015f70715f2e666f6f
+00
+-- parameter_status.server_version --
+7365727665725f76657273696f6e0031
+382e3600
+-- ready_for_query.idle --
+49
+-- parse_complete --
+-- bind_complete --
+-- close_complete --
+-- no_data --
+-- empty_query_response --
+-- portal_suspended --
+-- copy_done --
+-- command_complete.select_one --
+53454c454354203100
+-- data_row.one_null --
+0002000000036f6e65ffffffff
+-- data_row.one_null_z --
+0003000000036f6e65ffffffff000000
+017a
+-- row_description.id --
+00016964000000000000000000001700
+04ffffffff0000
+-- parameter_description.two_params --
+00020000001700000019
+-- copy_out_response.text --
+00000200000000
+-- copy_out_response.binary --
+01000200010001
+-- copy_in_response --
+00000200000000
+-- copy_both_response --
+000000
+-- copy_data.text --
+3109320a
+-- function_call_response --
+00000008706f737467726573
+-- notification_response --
+000f06426368616e007061796c6f6164
+00
+-- notice_response --
+534e4f5449434500564e4f5449434500
+433030303030004d68656c6c6f005750
+4c2f706753514c2066756e6374696f6e
+20696e6c696e655f636f64655f626c6f
+636b206c696e65203120617420524149
+53450046706c5f657865632e63004c33
+3932330052657865635f73746d745f72
+616973650000
+-- error_response.division_by_zero --
+534552524f5200564552524f52004332
+32303132004d6469766973696f6e2062
+79207a65726f0046696e742e63004c38
+37320052696e74346469760000
+-- error_response.missing_table --
+534552524f5200564552524f52004334
+32503031004d72656c6174696f6e2022
+6e6f5f737563685f7461626c65222064
+6f6573206e6f74206578697374005031
+35004670617273655f72656c6174696f
+6e2e63004c3135303100527061727365
+724f70656e5461626c650000
+-- error_response.syntax_error --
+534552524f5200564552524f52004334
+32363031004d73796e74617820657272
+6f72206174206f72206e65617220223b
+220050313200467363616e2e6c004c31
+32343000527363616e6e65725f797965
+72726f720000
+-- error_response.unique_violation --
+534552524f5200564552524f52004332
+33353035004d6475706c696361746520
+6b65792076616c75652076696f6c6174
+657320756e6971756520636f6e737472
+61696e74202275715f706b6579220044
+4b657920286964293d28312920616c72
+65616479206578697374732e00737067
+5f74656d705f3000747571006e75715f
+706b657900466e6274696e736572742e
+63004c36373300525f62745f63686563
+6b5f756e697175650000

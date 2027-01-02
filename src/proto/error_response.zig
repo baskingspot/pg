@@ -14,6 +14,7 @@ const testing = std.testing;
 
 const atoi = @import("stdx").fmt.atoi;
 
+const fixtures = @import("fixtures.zig").backend;
 const messages = @import("messages.zig");
 const sqlstate = @import("sqlstate.zig");
 const wire = @import("wire.zig");
@@ -78,15 +79,17 @@ pub fn fields(body: []const u8) Iterator {
 }
 
 test "the three fields every error has" {
-    const body = "S" ++ "ERROR\x00" ++
-        "C" ++ "42P01\x00" ++
-        "M" ++ "relation \"x\" does not exist\x00" ++
-        "\x00";
+    const body = fixtures.hex("error_response.missing_table");
     var it = fields(body);
 
     const severity = (try it.next()).?;
     try testing.expectEqual(messages.ErrorField.severity, severity.kind());
     try testing.expectEqualStrings("ERROR", severity.value);
+
+    // PostgreSQL puts the unlocalized severity before the code.
+    const unlocalized = (try it.next()).?;
+    try testing.expectEqual(messages.ErrorField.severity_unlocalized, unlocalized.kind());
+    try testing.expectEqualStrings("ERROR", unlocalized.value);
 
     const code = (try it.next()).?;
     try testing.expectEqual(messages.ErrorField.code, code.kind());
@@ -94,16 +97,21 @@ test "the three fields every error has" {
 
     const message = (try it.next()).?;
     try testing.expectEqual(messages.ErrorField.message, message.kind());
-    try testing.expectEqualStrings("relation \"x\" does not exist", message.value);
+    try testing.expectEqualStrings("relation \"no_such_table\" does not exist", message.value);
 
-    try testing.expectEqual(@as(?Field, null), try it.next());
+    // The server follows with P, F, L, and R; they are real fields, not the
+    // terminator.
+    var rest: usize = 0;
+    while (try it.next()) |_| rest += 1;
+    try testing.expect(rest >= 4);
 }
 
 test "a code this library does not name is still a field" {
     // The registry is open past what the docs define, and dropping the field
     // would be worse than carrying a byte nobody reads. The code survives the
     // conversion, so a caller's switch reaches its else arm instead of a
-    // different field's.
+    // different field's. No server sends an unknown code, so this stays a
+    // constructed body.
     const body = "Z" ++ "something new\x00" ++ "\x00";
     var it = fields(body);
 
@@ -114,14 +122,19 @@ test "a code this library does not name is still a field" {
 }
 
 test "a position is a number, and text that is not one says so" {
-    const body = "P" ++ "15\x00" ++ "M" ++ "syntax error\x00" ++ "\x00";
-    var it = fields(body);
+    var it = fields(fixtures.hex("error_response.syntax_error"));
+    var position: ?Field = null;
+    var message: ?Field = null;
+    while (try it.next()) |field| {
+        switch (field.kind()) {
+            .position => position = field,
+            .message => message = field,
+            else => {},
+        }
+    }
 
-    const position = (try it.next()).?;
-    try testing.expectEqual(@as(u32, 15), try position.number());
-
-    const message = (try it.next()).?;
-    try testing.expectError(error.InvalidCharacter, message.number());
+    try testing.expectEqual(@as(u32, 12), try position.?.number());
+    try testing.expectError(error.InvalidCharacter, message.?.number());
 }
 
 test "a field value takes digits and nothing else" {
@@ -149,12 +162,15 @@ test "a field value takes digits and nothing else" {
 }
 
 test "a field yields its SQLSTATE" {
-    const body = "S" ++ "ERROR\x00" ++ "C" ++ "23505\x00" ++ "\x00";
-    var it = fields(body);
-    _ = (try it.next()).?;
-
-    const code = (try it.next()).?;
-    try testing.expectEqual(sqlstate.SqlState.unique_violation, code.state().?);
+    var it = fields(fixtures.hex("error_response.unique_violation"));
+    var code: ?Field = null;
+    while (try it.next()) |field| {
+        if (field.kind() == .code) {
+            code = field;
+            break;
+        }
+    }
+    try testing.expectEqual(sqlstate.SqlState.unique_violation, code.?.state().?);
 
     // A field that is not the code has no state, even if it looks like one.
     const message: Field = .{ .code = 'M', .value = "23505" };
@@ -162,6 +178,7 @@ test "a field yields its SQLSTATE" {
 }
 
 test "the terminator alone is no fields" {
+    // No server sends a field list with no fields; keep the literal.
     var it = fields("\x00");
     try testing.expectEqual(@as(?Field, null), try it.next());
 }
